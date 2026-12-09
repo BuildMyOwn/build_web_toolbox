@@ -26,6 +26,7 @@ git checkout ch01-setup
 | `ch02-layout` | 共用布局、导航、工具目录页、深色模式 |
 | `ch03-weather` | 天气查询：Open-Meteo 地理编码 + 预报、加载态与错误兜底 |
 | `ch04-local-tools` | 二维码生成（qrcode）+ 图片处理（Canvas 压缩、缩放、格式转换） |
+| `ch05-currency` | 汇率转换：Frankfurter 交叉汇率、双向换算、localStorage 离线兜底 |
 
 ## 目录结构
 
