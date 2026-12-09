@@ -15,3 +15,13 @@
 [data-theme="dark"] .theme-icon-moon {
 	display: none;
 }
+
+/* 系统开了"减少动态效果"就关掉过渡和动画 */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+	}
+}

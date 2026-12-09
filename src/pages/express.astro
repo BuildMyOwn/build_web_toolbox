@@ -1,12 +1,10 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { carriers } from "../data/carriers";
+import { getTool } from "../data/tools";
 ---
 
-<Layout
-	title="快递查询 — Web Toolbox"
-	description="输入快递单号查询物流轨迹；服务端没配置物流接口时，降级为复制单号并打开快递公司官网。"
->
+<Layout tool={getTool("express")}>
 	<h1 class="text-3xl font-bold">快递查询</h1>
 	<p class="mt-2 text-base-content/70">
 		输入快递单号查询物流轨迹。物流接口需要密钥，密钥只能放在服务端；服务端没配置时，会降级为打开快递公司官网。

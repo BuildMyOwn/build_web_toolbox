@@ -1,11 +1,9 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import { getTool } from "../data/tools";
 ---
 
-<Layout
-	title="汇率转换 — Web Toolbox"
-	description="按欧洲央行最新汇率在两种货币之间换算金额，不需要 API Key，断网时用上次缓存的汇率。"
->
+<Layout tool={getTool("currency")}>
 	<h1 class="text-3xl font-bold">汇率转换</h1>
 	<p class="mt-2 text-base-content/70">
 		按欧洲央行最新汇率换算金额，不需要 API Key。断网时用上次缓存的汇率。

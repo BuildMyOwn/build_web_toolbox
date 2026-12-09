@@ -1,16 +1,27 @@
 ---
 import Nav from "../components/Nav.astro";
+import { tools, type Tool } from "../data/tools";
+import { webApplication, webSite } from "../lib/structured-data";
 import "../styles/global.css";
 
 interface Props {
-	title: string;
-	description?: string;
+	/** 工具页传入自己的工具信息；首页不传 */
+	tool?: Tool;
 }
 
-const {
-	title,
-	description = "一个纯前端的在线工具箱：天气查询、汇率转换、二维码生成、图片处理、快递查询。",
-} = Astro.props;
+const { tool } = Astro.props;
+
+const siteName = "Web Toolbox";
+const title = tool ? `${tool.name} — ${siteName}` : `${siteName} — 在线工具箱`;
+const description =
+	tool?.description ??
+	"一个纯前端的在线工具箱：天气查询、汇率转换、二维码生成、图片处理、快递查询，打开就能用。";
+
+const canonical = Astro.url.href;
+const ogImage = new URL("/og.png", Astro.url).href;
+const jsonLd = tool
+	? webApplication(tool, canonical)
+	: webSite(canonical, description, tools);
 ---
 
 <!doctype html>
@@ -20,7 +31,23 @@ const {
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+		<meta property="og:site_name" content={siteName} />
+		<meta property="og:type" content="website" />
+		<meta property="og:locale" content="zh_CN" />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={ogImage} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={ogImage} />
+
+		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
 		<script is:inline>
 			// 在首屏渲染前定好主题，避免刷新时闪一下白
 			const saved = localStorage.getItem("theme");
@@ -32,8 +59,11 @@ const {
 		</script>
 	</head>
 	<body class="flex min-h-screen flex-col bg-base-100 text-base-content">
+		<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2">
+			跳到主要内容
+		</a>
 		<Nav />
-		<main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+		<main id="main" class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
 			<slot />
 		</main>
 		<footer

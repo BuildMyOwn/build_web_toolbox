@@ -1,11 +1,9 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import { getTool } from "../data/tools";
 ---
 
-<Layout
-	title="天气查询 — Web Toolbox"
-	description="输入城市名，查看实时天气与未来 5 天预报。数据来自 Open-Meteo，不需要 API Key。"
->
+<Layout tool={getTool("weather")}>
 	<h1 class="text-3xl font-bold">天气查询</h1>
 	<p class="mt-2 text-base-content/70">
 		输入城市名，查看实时天气与未来 5 天预报。数据来自 Open-Meteo，不需要 API Key。

@@ -28,21 +28,42 @@ git checkout ch01-setup
 | `ch04-local-tools` | 二维码生成（qrcode）+ 图片处理（Canvas 压缩、缩放、格式转换） |
 | `ch05-currency` | 汇率转换：Frankfurter 交叉汇率、双向换算、localStorage 离线兜底 |
 | `ch06-proxy` | 快递查询：Cloudflare Pages Function 代理（密钥放环境变量）+ 官网降级 |
+| `ch07-polish` | SEO 与打磨：canonical、Open Graph、结构化数据、sitemap、robots.txt、无障碍 |
 
 ## 目录结构
 
 ```text
 build_web_toolbox/
-├── astro.config.mjs      # Astro 配置（挂载 Tailwind Vite 插件）
+├── astro.config.mjs      # Astro 配置（站点地址、sitemap、Tailwind Vite 插件）
+├── assets/
+│   └── og.svg            # 分享图源文件，生成 public/og.png
 ├── functions/
 │   └── api/track.ts      # Cloudflare Pages Function：物流接口代理
 ├── package.json
 ├── public/               # 静态资源
 └── src/
     ├── data/             # 工具与快递公司的数据
+    ├── layouts/          # 共用外壳与 SEO 标签
+    ├── lib/              # 结构化数据
     ├── pages/            # 每个工具一个页面，文件即路由
     └── styles/
         └── global.css    # Tailwind 入口 + DaisyUI
+```
+
+## 站点地址
+
+`astro.config.mjs` 里的 `site` 决定 canonical、Open Graph 和 sitemap 里的绝对地址，默认是 `https://web-toolbox.pages.dev`。部署到自己的域名时用环境变量覆盖：
+
+```bash
+SITE_URL=https://your-domain.com npm run build
+```
+
+## 重新生成分享图
+
+改了 `assets/og.svg` 之后转成 PNG：
+
+```bash
+npx sharp-cli -i assets/og.svg -o public/og.png
 ```
 
 ## 本地调试 Pages Function
