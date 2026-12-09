@@ -2,7 +2,244 @@
 import Layout from "../layouts/Layout.astro";
 ---
 
-<Layout title="图片处理 — Web Toolbox" description="在浏览器里压缩图片、调整尺寸、转换格式，文件不会上传。">
+<Layout
+	title="图片处理 — Web Toolbox"
+	description="在浏览器里压缩图片、调整尺寸、转换格式，文件不会上传到任何服务器。"
+>
 	<h1 class="text-3xl font-bold">图片处理</h1>
-	<p class="mt-2 text-base-content/70">在浏览器里压缩图片、调整尺寸、转换格式，文件不会上传。</p>
+	<p class="mt-2 text-base-content/70">
+		压缩图片、调整尺寸、转换格式，全部在浏览器里完成，文件不会上传到任何服务器。
+	</p>
+
+	<form id="image-form" class="mt-6 grid gap-4 sm:max-w-xl">
+		<div>
+			<label class="label" for="file">选择图片</label>
+			<input
+				id="file"
+				name="file"
+				type="file"
+				accept="image/*"
+				class="file-input file-input-bordered w-full"
+				required
+			/>
+			<p class="mt-1 text-sm text-base-content/60">单张不超过 20 MB。</p>
+		</div>
+
+		<div class="flex flex-wrap gap-4">
+			<div>
+				<label class="label" for="max-width">最大宽度（像素）</label>
+				<input
+					id="max-width"
+					name="max-width"
+					type="number"
+					min="16"
+					max="8192"
+					value="1280"
+					class="input input-bordered w-40"
+				/>
+			</div>
+			<div>
+				<label class="label" for="format">输出格式</label>
+				<select id="format" class="select select-bordered">
+					<option value="image/jpeg" selected>JPEG</option>
+					<option value="image/webp">WebP</option>
+					<option value="image/png">PNG</option>
+				</select>
+			</div>
+		</div>
+
+		<div>
+			<label class="label" for="quality">
+				压缩质量 <span id="quality-value" class="font-mono">0.8</span>
+			</label>
+			<input
+				id="quality"
+				name="quality"
+				type="range"
+				min="0.1"
+				max="1"
+				step="0.05"
+				value="0.8"
+				class="range range-primary"
+			/>
+			<p id="quality-hint" class="mt-1 text-sm text-base-content/60">
+				数值越低文件越小，画面越糊。
+			</p>
+		</div>
+
+		<button id="submit" type="submit" class="btn btn-primary sm:w-40">
+			开始处理
+		</button>
+	</form>
+
+	<p id="status" class="mt-4 text-sm" role="status" aria-live="polite"></p>
+
+	<section id="result" class="mt-6 hidden">
+		<div class="card bg-base-200 sm:max-w-xl">
+			<div class="card-body">
+				<h2 class="card-title">处理结果</h2>
+				<img id="preview" class="mt-2 rounded-box" alt="处理后的图片" />
+				<dl class="mt-4 grid grid-cols-2 gap-4 text-sm">
+					<div>
+						<dt class="text-base-content/60">原始大小</dt>
+						<dd id="original-size" class="font-medium"></dd>
+					</div>
+					<div>
+						<dt class="text-base-content/60">处理后</dt>
+						<dd id="output-size" class="font-medium"></dd>
+					</div>
+					<div>
+						<dt class="text-base-content/60">原始尺寸</dt>
+						<dd id="original-dimension" class="font-medium"></dd>
+					</div>
+					<div>
+						<dt class="text-base-content/60">处理后尺寸</dt>
+						<dd id="output-dimension" class="font-medium"></dd>
+					</div>
+				</dl>
+				<a id="download" class="btn btn-outline mt-4" download>下载</a>
+			</div>
+		</div>
+	</section>
 </Layout>
+
+<script>
+	const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+	const EXTENSION: Record<string, string> = {
+		"image/jpeg": "jpg",
+		"image/webp": "webp",
+		"image/png": "png",
+	};
+
+	const form = document.getElementById("image-form") as HTMLFormElement;
+	const fileInput = document.getElementById("file") as HTMLInputElement;
+	const maxWidthInput = document.getElementById("max-width") as HTMLInputElement;
+	const formatSelect = document.getElementById("format") as HTMLSelectElement;
+	const qualityInput = document.getElementById("quality") as HTMLInputElement;
+	const qualityValue = document.getElementById("quality-value") as HTMLElement;
+	const qualityHint = document.getElementById("quality-hint") as HTMLElement;
+	const submitButton = document.getElementById("submit") as HTMLButtonElement;
+	const statusEl = document.getElementById("status") as HTMLElement;
+	const resultEl = document.getElementById("result") as HTMLElement;
+	const preview = document.getElementById("preview") as HTMLImageElement;
+	const download = document.getElementById("download") as HTMLAnchorElement;
+
+	let objectUrl: string | null = null;
+
+	function setStatus(message: string, isError = false) {
+		statusEl.textContent = message;
+		statusEl.className = isError
+			? "mt-4 text-sm text-error"
+			: "mt-4 text-sm text-base-content/70";
+	}
+
+	function formatSize(bytes: number) {
+		if (bytes < 1024) return `${bytes} B`;
+		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+		return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+	}
+
+	function syncQualityUI() {
+		const isPng = formatSelect.value === "image/png";
+		qualityValue.textContent = qualityInput.value;
+		qualityInput.disabled = isPng;
+		qualityHint.textContent = isPng
+			? "PNG 是无损格式，压缩质量对它无效，只靠缩小尺寸来减小文件。"
+			: "数值越低文件越小，画面越糊。";
+	}
+
+	qualityInput.addEventListener("input", syncQualityUI);
+	formatSelect.addEventListener("change", syncQualityUI);
+	syncQualityUI();
+
+	form.addEventListener("submit", async (event) => {
+		event.preventDefault();
+
+		const file = fileInput.files?.[0];
+		if (!file) {
+			setStatus("请先选择一张图片。", true);
+			return;
+		}
+		if (!file.type.startsWith("image/")) {
+			setStatus("这不是图片文件，换一个试试。", true);
+			return;
+		}
+		if (file.size > MAX_FILE_SIZE) {
+			setStatus(
+				`图片太大（${formatSize(file.size)}），请选择不超过 20 MB 的图片。`,
+				true,
+			);
+			return;
+		}
+
+		const maxWidth = Number(maxWidthInput.value) || 1280;
+		const format = formatSelect.value;
+		const quality = Number(qualityInput.value);
+
+		submitButton.disabled = true;
+		resultEl.classList.add("hidden");
+		setStatus("处理中…");
+
+		try {
+			const bitmap = await createImageBitmap(file);
+			// close() 之后就读不到宽高了，先存下来
+			const originalWidth = bitmap.width;
+			const originalHeight = bitmap.height;
+			const scale = Math.min(1, maxWidth / originalWidth);
+			const width = Math.max(1, Math.round(originalWidth * scale));
+			const height = Math.max(1, Math.round(originalHeight * scale));
+
+			const canvas = document.createElement("canvas");
+			canvas.width = width;
+			canvas.height = height;
+			const context = canvas.getContext("2d");
+			if (!context) throw new Error("浏览器不支持 Canvas 2D。");
+
+			// JPEG 不支持透明通道，先铺白底，否则透明区域会变成黑块
+			if (format === "image/jpeg") {
+				context.fillStyle = "#ffffff";
+				context.fillRect(0, 0, width, height);
+			}
+			context.drawImage(bitmap, 0, 0, width, height);
+			bitmap.close();
+
+			const blob = await new Promise<Blob>((resolve, reject) => {
+				canvas.toBlob(
+					(result) =>
+						result ? resolve(result) : reject(new Error("导出失败。")),
+					format,
+					quality,
+				);
+			});
+
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+			objectUrl = URL.createObjectURL(blob);
+
+			preview.src = objectUrl;
+			download.href = objectUrl;
+			download.download = `${file.name.replace(/\.[^.]+$/, "")}.${EXTENSION[format]}`;
+
+			(document.getElementById("original-size") as HTMLElement).textContent =
+				formatSize(file.size);
+			(document.getElementById("output-size") as HTMLElement).textContent =
+				`${formatSize(blob.size)}（${blob.size < file.size ? "省了" : "多了"} ${formatSize(Math.abs(file.size - blob.size))}）`;
+			(
+				document.getElementById("original-dimension") as HTMLElement
+			).textContent = `${originalWidth} × ${originalHeight}`;
+			(
+				document.getElementById("output-dimension") as HTMLElement
+			).textContent = `${width} × ${height}`;
+
+			resultEl.classList.remove("hidden");
+			setStatus("");
+		} catch (error) {
+			setStatus(
+				error instanceof Error ? error.message : "处理失败，请换一张图片试试。",
+				true,
+			);
+		} finally {
+			submitButton.disabled = false;
+		}
+	});
+</script>

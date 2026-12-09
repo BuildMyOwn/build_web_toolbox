@@ -2,7 +2,127 @@
 import Layout from "../layouts/Layout.astro";
 ---
 
-<Layout title="二维码生成 — Web Toolbox" description="把一段文字或网址变成可以扫码的二维码图片。">
+<Layout
+	title="二维码生成 — Web Toolbox"
+	description="把一段文字或网址变成可以扫码的二维码图片，全程在浏览器里生成，图片不会上传。"
+>
 	<h1 class="text-3xl font-bold">二维码生成</h1>
-	<p class="mt-2 text-base-content/70">把一段文字或网址变成可以扫码的二维码图片。</p>
+	<p class="mt-2 text-base-content/70">
+		把一段文字或网址变成可以扫码的二维码图片。全程在浏览器里生成，内容不会上传。
+	</p>
+
+	<form id="qr-form" class="mt-6 grid gap-4 sm:max-w-xl">
+		<div>
+			<label class="label" for="text">文字或网址</label>
+			<textarea
+				id="text"
+				name="text"
+				rows="3"
+				class="textarea textarea-bordered w-full"
+				placeholder="https://example.com"
+				required></textarea>
+		</div>
+
+		<div class="flex flex-wrap gap-4">
+			<div>
+				<label class="label" for="size">图片尺寸</label>
+				<select id="size" class="select select-bordered">
+					<option value="256">256 × 256</option>
+					<option value="512" selected>512 × 512</option>
+					<option value="1024">1024 × 1024</option>
+				</select>
+			</div>
+			<div>
+				<label class="label" for="level">容错级别</label>
+				<select id="level" class="select select-bordered">
+					<option value="L">L（约 7%）</option>
+					<option value="M" selected>M（约 15%）</option>
+					<option value="Q">Q（约 25%）</option>
+					<option value="H">H（约 30%）</option>
+				</select>
+			</div>
+		</div>
+
+		<button id="submit" type="submit" class="btn btn-primary sm:w-40">
+			生成二维码
+		</button>
+	</form>
+
+	<p id="status" class="mt-4 text-sm" role="status" aria-live="polite"></p>
+
+	<section id="result" class="mt-6 hidden">
+		<div class="card bg-base-200 sm:max-w-xl">
+			<div class="card-body items-center">
+				<img
+					id="preview"
+					class="rounded-box bg-white p-4"
+					alt="生成的二维码"
+					width="256"
+					height="256"
+				/>
+				<a id="download" class="btn btn-outline mt-4" download="qrcode.png">
+					下载 PNG
+				</a>
+			</div>
+		</div>
+	</section>
 </Layout>
+
+<script>
+	import QRCode from "qrcode";
+
+	type ErrorCorrectionLevel = "L" | "M" | "Q" | "H";
+
+	const form = document.getElementById("qr-form") as HTMLFormElement;
+	const textInput = document.getElementById("text") as HTMLTextAreaElement;
+	const sizeSelect = document.getElementById("size") as HTMLSelectElement;
+	const levelSelect = document.getElementById("level") as HTMLSelectElement;
+	const statusEl = document.getElementById("status") as HTMLElement;
+	const resultEl = document.getElementById("result") as HTMLElement;
+	const preview = document.getElementById("preview") as HTMLImageElement;
+	const download = document.getElementById("download") as HTMLAnchorElement;
+
+	function setStatus(message: string, isError = false) {
+		statusEl.textContent = message;
+		statusEl.className = isError
+			? "mt-4 text-sm text-error"
+			: "mt-4 text-sm text-base-content/70";
+	}
+
+	form.addEventListener("submit", async (event) => {
+		event.preventDefault();
+
+		const text = textInput.value.trim();
+		if (!text) {
+			setStatus("请输入要编码的文字或网址。", true);
+			return;
+		}
+
+		const size = Number(sizeSelect.value);
+
+		try {
+			const dataUrl = await QRCode.toDataURL(text, {
+				width: size,
+				errorCorrectionLevel: levelSelect.value as ErrorCorrectionLevel,
+				margin: 2,
+				// 白色底 + 深色码，扫码成功率最高；透明底在深色背景上会扫不出来
+				color: { dark: "#000000", light: "#ffffff" },
+			});
+
+			preview.src = dataUrl;
+			preview.width = Math.min(size, 256);
+			preview.height = Math.min(size, 256);
+			download.href = dataUrl;
+			resultEl.classList.remove("hidden");
+			setStatus("");
+		} catch (error) {
+			resultEl.classList.add("hidden");
+			setStatus(
+				error instanceof Error
+					? `生成失败：${error.message}`
+					: "生成失败，请检查输入内容。",
+				true,
+			);
+		}
+	});
+</script>
