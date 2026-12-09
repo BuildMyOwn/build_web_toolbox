@@ -29,6 +29,7 @@ git checkout ch01-setup
 | `ch05-currency` | 汇率转换：Frankfurter 交叉汇率、双向换算、localStorage 离线兜底 |
 | `ch06-proxy` | 快递查询：Cloudflare Pages Function 代理（密钥放环境变量）+ 官网降级 |
 | `ch07-polish` | SEO 与打磨：canonical、Open Graph、结构化数据、sitemap、robots.txt、无障碍 |
+| `ch08-deploy` | 部署：wrangler 配置、安全响应头、环境变量、部署与绑定域名 |
 
 ## 目录结构
 
@@ -40,7 +41,8 @@ build_web_toolbox/
 ├── functions/
 │   └── api/track.ts      # Cloudflare Pages Function：物流接口代理
 ├── package.json
-├── public/               # 静态资源
+├── public/               # 静态资源（_headers 是安全响应头与缓存策略）
+├── wrangler.toml         # Cloudflare Pages 项目配置
 └── src/
     ├── data/             # 工具与快递公司的数据
     ├── layouts/          # 共用外壳与 SEO 标签
@@ -72,10 +74,31 @@ npx sharp-cli -i assets/og.svg -o public/og.png
 
 ```bash
 npm run build
-npx wrangler pages dev dist --port 8788
+npx wrangler pages dev --port 8788
 ```
 
 物流接口的地址和密钥放在环境变量里，本地写在 `.dev.vars`（已 gitignore，格式见 `.dev.vars.example`）。没配置时函数返回 501，页面会降级成"复制单号 + 打开快递公司官网"。
+
+## 部署到 Cloudflare Pages
+
+命令行直接发：
+
+```bash
+npx wrangler login
+npm run deploy      #  astro build && wrangler pages deploy
+```
+
+也可以在 Cloudflare 控制台连 GitHub 仓库自动部署，构建命令 `npm run build`，输出目录 `dist`。两种方式都会自动识别 `functions/` 里的代码。
+
+部署后要在 Cloudflare 项目的环境变量里设置：
+
+| 变量 | 用途 |
+| --- | --- |
+| `SITE_URL` | 站点正式域名，决定 canonical、Open Graph 和 sitemap 里的地址 |
+| `TRACK_API_URL` | 物流接口地址（不设则快递页降级到官网） |
+| `TRACK_API_KEY` | 物流接口密钥 |
+
+绑定自己的域名后 HTTPS 会自动签发证书；把 `https://你的域名/sitemap-index.xml` 提交到 Google Search Console 即可开始收录。
 
 ## 技术栈
 
