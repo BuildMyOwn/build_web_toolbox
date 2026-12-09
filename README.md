@@ -1,0 +1,51 @@
+# Web Toolbox
+
+《打造你的在线工具箱》配套代码仓库。
+
+用 Astro + Tailwind CSS + DaisyUI 从零做出一个在线工具站，并把每个工具的真实可运行代码留在这里；讲解正文在 kuaiyizhi。
+
+## 运行
+
+```bash
+npm install
+npm run dev      # http://localhost:4321
+npm run build    # 产物在 dist/
+```
+
+## 章节与 tag
+
+每一章结束时的完整代码都打了一个 tag，可以直接 checkout 对照：
+
+```bash
+git checkout ch01-setup
+```
+
+| tag | 内容 |
+| --- | --- |
+| `ch01-setup` | 项目骨架、Tailwind CSS + DaisyUI |
+
+## 目录结构
+
+```text
+build_web_toolbox/
+├── astro.config.mjs      # Astro 配置（挂载 Tailwind Vite 插件）
+├── package.json
+├── public/               # 静态资源
+└── src/
+    ├── pages/            # 每个工具一个页面，文件即路由
+    └── styles/
+        └── global.css    # Tailwind 入口 + DaisyUI
+```
+
+## 技术栈
+
+- [Astro](https://astro.build/) 7 — 页面与路由
+- [Tailwind CSS](https://tailwindcss.com/) 4 + [DaisyUI](https://daisyui.com/) 5 — 样式与组件
+- 天气：[Open-Meteo](https://open-meteo.com/)（免 key）
+- 汇率：[Frankfurter](https://frankfurter.dev/)（免 key）
+- 二维码：[qrcode](https://www.npmjs.com/package/qrcode)（纯浏览器）
+- 部署：Cloudflare Pages
+
+## 许可
+
+MIT
