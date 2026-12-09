@@ -23,6 +23,7 @@ git checkout ch01-setup
 | tag | 内容 |
 | --- | --- |
 | `ch01-setup` | 项目骨架、Tailwind CSS + DaisyUI |
+| `ch02-layout` | 共用布局、导航、工具目录页、深色模式 |
 
 ## 目录结构
 

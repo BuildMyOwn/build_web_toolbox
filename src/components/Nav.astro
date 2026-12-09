@@ -1,0 +1,74 @@
+---
+import Icon from "./Icon.astro";
+import { tools } from "../data/tools";
+
+const pathname = Astro.url.pathname;
+const isActive = (slug: string) => pathname === `/${slug}`;
+---
+
+<header class="border-b border-base-300">
+	<nav class="navbar mx-auto max-w-5xl px-4">
+		<div class="navbar-start">
+			<a href="/" class="text-lg font-bold">Web Toolbox</a>
+		</div>
+
+		<div class="navbar-end gap-1">
+			<ul class="menu menu-horizontal hidden px-0 md:flex">
+				{
+					tools.map((tool) => (
+						<li>
+							<a
+								href={`/${tool.slug}`}
+								class={isActive(tool.slug) ? "menu-active" : ""}
+							>
+								{tool.name}
+							</a>
+						</li>
+					))
+				}
+			</ul>
+
+			<div class="dropdown dropdown-end md:hidden">
+				<button class="btn btn-ghost btn-sm" aria-label="打开菜单">
+					<Icon name="menu" class="h-5 w-5" />
+				</button>
+				<ul
+					class="menu dropdown-content z-10 mt-2 w-48 rounded-box bg-base-200 p-2 shadow"
+				>
+					{
+						tools.map((tool) => (
+							<li>
+								<a
+									href={`/${tool.slug}`}
+									class={isActive(tool.slug) ? "menu-active" : ""}
+								>
+									{tool.name}
+								</a>
+							</li>
+						))
+					}
+				</ul>
+			</div>
+
+			<button
+				id="theme-toggle"
+				class="btn btn-ghost btn-sm"
+				aria-label="切换深色或浅色主题"
+			>
+				<Icon name="moon" class="theme-icon-moon h-5 w-5" />
+				<Icon name="sun" class="theme-icon-sun h-5 w-5" />
+			</button>
+		</div>
+	</nav>
+</header>
+
+<script>
+	const toggle = document.getElementById("theme-toggle");
+
+	toggle?.addEventListener("click", () => {
+		const next =
+			document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+		document.documentElement.dataset.theme = next;
+		localStorage.setItem("theme", next);
+	});
+</script>

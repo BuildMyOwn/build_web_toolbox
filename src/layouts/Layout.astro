@@ -1,0 +1,45 @@
+---
+import Nav from "../components/Nav.astro";
+import "../styles/global.css";
+
+interface Props {
+	title: string;
+	description?: string;
+}
+
+const {
+	title,
+	description = "一个纯前端的在线工具箱：天气查询、汇率转换、二维码生成、图片处理、快递查询。",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<script is:inline>
+			// 在首屏渲染前定好主题，避免刷新时闪一下白
+			const saved = localStorage.getItem("theme");
+			const prefersDark = window.matchMedia(
+				"(prefers-color-scheme: dark)",
+			).matches;
+			document.documentElement.dataset.theme =
+				saved ?? (prefersDark ? "dark" : "light");
+		</script>
+	</head>
+	<body class="flex min-h-screen flex-col bg-base-100 text-base-content">
+		<Nav />
+		<main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+			<slot />
+		</main>
+		<footer
+			class="border-t border-base-300 py-6 text-center text-sm text-base-content/60"
+		>
+			Web Toolbox · 所有工具都在浏览器里运行
+		</footer>
+	</body>
+</html>

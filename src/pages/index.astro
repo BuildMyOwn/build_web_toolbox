@@ -1,19 +1,19 @@
 ---
-import "../styles/global.css";
+import Layout from "../layouts/Layout.astro";
+import ToolCard from "../components/ToolCard.astro";
+import { tools } from "../data/tools";
 ---
 
-<!doctype html>
-<html lang="zh-CN">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Web Toolbox</title>
-	</head>
-	<body>
-		<main class="mx-auto max-w-3xl p-8">
-			<h1 class="text-3xl font-bold">Web Toolbox</h1>
-			<p class="mt-4 text-base-content/70">你的在线工具箱，从这里开始。</p>
-			<button class="btn btn-primary mt-6">开始</button>
-		</main>
-	</body>
-</html>
+<Layout
+	title="Web Toolbox — 在线工具箱"
+	description="一个纯前端的在线工具箱：天气查询、汇率转换、二维码生成、图片处理、快递查询。"
+>
+	<h1 class="text-3xl font-bold">在线工具箱</h1>
+	<p class="mt-2 text-base-content/70">
+		常用小工具都在这里，打开就能用，不需要注册登录。
+	</p>
+
+	<div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+		{tools.map((tool) => <ToolCard tool={tool} />)}
+	</div>
+</Layout>
