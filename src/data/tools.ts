@@ -34,7 +34,7 @@ export const tools: Tool[] = [
 	{
 		slug: "express",
 		name: "快递查询",
-		description: "输入快递单号，查看包裹的最新物流轨迹。",
+		description: "输入快递单号查看物流轨迹；服务端没配置物流接口时降级到官网查询。",
 		icon: "express",
 	},
 ];

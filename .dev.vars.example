@@ -1,0 +1,4 @@
+# 物流接口地址（服务端调用，浏览器看不到）
+TRACK_API_URL=https://example.com/api/track
+# 物流接口密钥
+TRACK_API_KEY=your-key-here

@@ -27,19 +27,34 @@ git checkout ch01-setup
 | `ch03-weather` | 天气查询：Open-Meteo 地理编码 + 预报、加载态与错误兜底 |
 | `ch04-local-tools` | 二维码生成（qrcode）+ 图片处理（Canvas 压缩、缩放、格式转换） |
 | `ch05-currency` | 汇率转换：Frankfurter 交叉汇率、双向换算、localStorage 离线兜底 |
+| `ch06-proxy` | 快递查询：Cloudflare Pages Function 代理（密钥放环境变量）+ 官网降级 |
 
 ## 目录结构
 
 ```text
 build_web_toolbox/
 ├── astro.config.mjs      # Astro 配置（挂载 Tailwind Vite 插件）
+├── functions/
+│   └── api/track.ts      # Cloudflare Pages Function：物流接口代理
 ├── package.json
 ├── public/               # 静态资源
 └── src/
+    ├── data/             # 工具与快递公司的数据
     ├── pages/            # 每个工具一个页面，文件即路由
     └── styles/
         └── global.css    # Tailwind 入口 + DaisyUI
 ```
+
+## 本地调试 Pages Function
+
+`npm run dev` 不会运行 `functions/` 里的代码，`/api/track` 会返回 404。要连函数一起调试：
+
+```bash
+npm run build
+npx wrangler pages dev dist --port 8788
+```
+
+物流接口的地址和密钥放在环境变量里，本地写在 `.dev.vars`（已 gitignore，格式见 `.dev.vars.example`）。没配置时函数返回 501，页面会降级成"复制单号 + 打开快递公司官网"。
 
 ## 技术栈
 

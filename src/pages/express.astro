@@ -1,8 +1,198 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import { carriers } from "../data/carriers";
 ---
 
-<Layout title="快递查询 — Web Toolbox" description="输入快递单号，查看包裹的最新物流轨迹。">
+<Layout
+	title="快递查询 — Web Toolbox"
+	description="输入快递单号查询物流轨迹；服务端没配置物流接口时，降级为复制单号并打开快递公司官网。"
+>
 	<h1 class="text-3xl font-bold">快递查询</h1>
-	<p class="mt-2 text-base-content/70">输入快递单号，查看包裹的最新物流轨迹。</p>
+	<p class="mt-2 text-base-content/70">
+		输入快递单号查询物流轨迹。物流接口需要密钥，密钥只能放在服务端；服务端没配置时，会降级为打开快递公司官网。
+	</p>
+
+	<form id="track-form" class="mt-6 grid gap-4 sm:max-w-xl">
+		<div>
+			<label class="label" for="carrier">快递公司</label>
+			<select id="carrier" class="select select-bordered w-full">
+				{
+					carriers.map((carrier) => (
+						<option value={carrier.code} data-name={carrier.name} data-home={carrier.home}>
+							{carrier.name}
+						</option>
+					))
+				}
+			</select>
+		</div>
+
+		<div>
+			<label class="label" for="number">快递单号</label>
+			<input
+				id="number"
+				name="number"
+				type="text"
+				inputmode="text"
+				autocomplete="off"
+				placeholder="6–20 位字母或数字"
+				class="input input-bordered w-full"
+				required
+			/>
+		</div>
+
+		<button type="submit" class="btn btn-primary sm:w-fit">查询</button>
+	</form>
+
+	<p id="status" class="mt-4 text-sm" role="status" aria-live="polite"></p>
+
+	<section id="fallback" class="mt-6 hidden">
+		<div class="card bg-base-200 sm:max-w-xl">
+			<div class="card-body">
+				<h2 class="card-title text-lg">到官网查询</h2>
+				<p id="fallback-text" class="text-sm text-base-content/70"></p>
+				<div class="card-actions mt-2">
+					<button id="copy" type="button" class="btn btn-sm">复制单号</button>
+					<a
+						id="open-home"
+						class="btn btn-sm btn-primary"
+						target="_blank"
+						rel="noopener noreferrer">打开官网</a
+					>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="result" class="mt-6 hidden">
+		<h2 class="text-lg font-semibold">物流轨迹</h2>
+		<ol id="traces" class="mt-3 grid gap-3 sm:max-w-xl"></ol>
+		<pre
+			id="raw"
+			class="mt-3 hidden overflow-x-auto rounded-box bg-base-200 p-4 text-xs"></pre>
+	</section>
 </Layout>
+
+<script>
+	const NUMBER_PATTERN = /^[A-Za-z0-9]{6,20}$/;
+
+	const form = document.getElementById("track-form") as HTMLFormElement;
+	const carrierSelect = document.getElementById("carrier") as HTMLSelectElement;
+	const numberInput = document.getElementById("number") as HTMLInputElement;
+	const statusEl = document.getElementById("status") as HTMLElement;
+	const fallbackEl = document.getElementById("fallback") as HTMLElement;
+	const fallbackText = document.getElementById("fallback-text") as HTMLElement;
+	const copyButton = document.getElementById("copy") as HTMLButtonElement;
+	const openHome = document.getElementById("open-home") as HTMLAnchorElement;
+	const resultEl = document.getElementById("result") as HTMLElement;
+	const tracesEl = document.getElementById("traces") as HTMLElement;
+	const rawEl = document.getElementById("raw") as HTMLElement;
+
+	let currentNumber = "";
+
+	function setStatus(message: string, isError = false) {
+		statusEl.textContent = message;
+		statusEl.className = isError
+			? "mt-4 text-sm text-error"
+			: "mt-4 text-sm text-base-content/70";
+	}
+
+	function selectedCarrier() {
+		const option = carrierSelect.selectedOptions[0];
+		return {
+			name: option?.dataset.name ?? "",
+			home: option?.dataset.home ?? "",
+		};
+	}
+
+	function showFallback(reason: string) {
+		const { name, home } = selectedCarrier();
+		resultEl.classList.add("hidden");
+		fallbackText.textContent = `${reason}复制单号后到${name}官网粘贴查询。`;
+		openHome.href = home;
+		fallbackEl.classList.remove("hidden");
+		setStatus("");
+	}
+
+	function renderTraces(data: unknown) {
+		fallbackEl.classList.add("hidden");
+		tracesEl.replaceChildren();
+		rawEl.classList.add("hidden");
+
+		const traces = (data as { traces?: unknown }).traces;
+		if (Array.isArray(traces) && traces.length > 0) {
+			for (const trace of traces) {
+				const item = document.createElement("li");
+				item.className = "rounded-box bg-base-200 p-3 text-sm";
+
+				const time = document.createElement("p");
+				time.className = "text-xs text-base-content/60";
+				time.textContent = String((trace as { time?: unknown }).time ?? "");
+
+				const desc = document.createElement("p");
+				desc.textContent = String((trace as { desc?: unknown }).desc ?? "");
+
+				item.append(time, desc);
+				tracesEl.append(item);
+			}
+		} else {
+			// 上游返回的字段名取决于具体服务商，认不出来就原样展示
+			rawEl.textContent = JSON.stringify(data, null, 2);
+			rawEl.classList.remove("hidden");
+		}
+
+		resultEl.classList.remove("hidden");
+		setStatus("");
+	}
+
+	form.addEventListener("submit", async (event) => {
+		event.preventDefault();
+
+		const number = numberInput.value.trim();
+		if (!NUMBER_PATTERN.test(number)) {
+			fallbackEl.classList.add("hidden");
+			setStatus("单号应为 6–20 位字母或数字。", true);
+			return;
+		}
+		currentNumber = number;
+
+		fallbackEl.classList.add("hidden");
+		resultEl.classList.add("hidden");
+		setStatus("查询中…");
+
+		let response: Response;
+		try {
+			response = await fetch(
+				`/api/track?carrier=${encodeURIComponent(carrierSelect.value)}&number=${encodeURIComponent(number)}`,
+			);
+		} catch {
+			showFallback("网络异常，查不到物流轨迹。");
+			return;
+		}
+
+		if (!response.ok) {
+			// 404 说明当前环境没有运行 Pages Function（astro dev 不会运行它）
+			const reason =
+				response.status === 501
+					? "服务端还没有配置物流接口。"
+					: response.status === 404
+						? "当前环境没有运行 /api/track（astro dev 不运行 Pages Function）。"
+						: `查询失败（HTTP ${response.status}）。`;
+			showFallback(reason);
+			return;
+		}
+
+		renderTraces(await response.json());
+	});
+
+	copyButton.addEventListener("click", async () => {
+		try {
+			await navigator.clipboard.writeText(currentNumber);
+			copyButton.textContent = "已复制";
+			setTimeout(() => {
+				copyButton.textContent = "复制单号";
+			}, 1500);
+		} catch {
+			setStatus("复制失败，请手动选中单号复制。", true);
+		}
+	});
+</script>
