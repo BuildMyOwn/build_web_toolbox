@@ -2,7 +2,250 @@
 import Layout from "../layouts/Layout.astro";
 ---
 
-<Layout title="天气查询 — Web Toolbox" description="输入城市名，查看实时天气与未来几天的预报。">
+<Layout
+	title="天气查询 — Web Toolbox"
+	description="输入城市名，查看实时天气与未来 5 天预报。数据来自 Open-Meteo，不需要 API Key。"
+>
 	<h1 class="text-3xl font-bold">天气查询</h1>
-	<p class="mt-2 text-base-content/70">输入城市名，查看实时天气与未来几天的预报。</p>
+	<p class="mt-2 text-base-content/70">
+		输入城市名，查看实时天气与未来 5 天预报。数据来自 Open-Meteo，不需要 API Key。
+	</p>
+
+	<form id="weather-form" class="mt-6 flex flex-wrap gap-2">
+		<label class="sr-only" for="city">城市名</label>
+		<input
+			id="city"
+			name="city"
+			type="text"
+			class="input input-bordered min-w-48 flex-1"
+			placeholder="例如：北京、Tokyo、New York"
+			autocomplete="off"
+			required
+		/>
+		<button id="submit" type="submit" class="btn btn-primary">查询</button>
+	</form>
+
+	<p id="status" class="mt-4 text-sm" role="status" aria-live="polite"></p>
+
+	<section id="result" class="mt-6 hidden">
+		<div class="card bg-base-200">
+			<div class="card-body">
+				<h2 id="place" class="card-title"></h2>
+				<p id="observed-at" class="text-sm text-base-content/60"></p>
+				<div class="mt-2 flex flex-wrap items-baseline gap-4">
+					<span id="temperature" class="text-5xl font-bold"></span>
+					<span id="condition" class="text-lg"></span>
+				</div>
+				<dl class="mt-4 grid grid-cols-3 gap-4 text-sm">
+					<div>
+						<dt class="text-base-content/60">体感</dt>
+						<dd id="apparent" class="font-medium"></dd>
+					</div>
+					<div>
+						<dt class="text-base-content/60">湿度</dt>
+						<dd id="humidity" class="font-medium"></dd>
+					</div>
+					<div>
+						<dt class="text-base-content/60">风速</dt>
+						<dd id="wind" class="font-medium"></dd>
+					</div>
+				</dl>
+			</div>
+		</div>
+
+		<h3 class="mt-8 text-lg font-semibold">未来 5 天</h3>
+		<ul id="forecast" class="mt-3 grid gap-3 sm:grid-cols-5"></ul>
+	</section>
 </Layout>
+
+<script>
+	interface Place {
+		name: string;
+		admin1?: string;
+		country?: string;
+		latitude: number;
+		longitude: number;
+	}
+
+	interface Weather {
+		timezone: string;
+		current: {
+			time: string;
+			temperature_2m: number;
+			apparent_temperature: number;
+			relative_humidity_2m: number;
+			weather_code: number;
+			wind_speed_10m: number;
+		};
+		daily: {
+			time: string[];
+			weather_code: number[];
+			temperature_2m_max: number[];
+			temperature_2m_min: number[];
+		};
+	}
+
+	/** WMO 天气代码 → 中文描述。接口只给数字，描述要自己映射。 */
+	const WMO: Record<number, string> = {
+		0: "晴",
+		1: "大部晴朗",
+		2: "多云",
+		3: "阴",
+		45: "雾",
+		48: "雾凇",
+		51: "毛毛雨",
+		53: "毛毛雨",
+		55: "毛毛雨",
+		61: "小雨",
+		63: "中雨",
+		65: "大雨",
+		66: "冻雨",
+		67: "冻雨",
+		71: "小雪",
+		73: "中雪",
+		75: "大雪",
+		77: "雪粒",
+		80: "阵雨",
+		81: "阵雨",
+		82: "强阵雨",
+		85: "阵雪",
+		86: "强阵雪",
+		95: "雷阵雨",
+		96: "雷阵雨伴冰雹",
+		99: "雷阵雨伴强冰雹",
+	};
+
+	const describeCode = (code: number) => WMO[code] ?? `未知天气（代码 ${code}）`;
+
+	const form = document.getElementById("weather-form") as HTMLFormElement;
+	const cityInput = document.getElementById("city") as HTMLInputElement;
+	const submitButton = document.getElementById("submit") as HTMLButtonElement;
+	const statusEl = document.getElementById("status") as HTMLElement;
+	const resultEl = document.getElementById("result") as HTMLElement;
+
+	async function geocode(name: string): Promise<Place> {
+		const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
+		url.searchParams.set("name", name);
+		url.searchParams.set("count", "1");
+		url.searchParams.set("language", "zh");
+		url.searchParams.set("format", "json");
+
+		const response = await fetch(url);
+		if (!response.ok) throw new Error("地理编码服务暂时不可用，请稍后再试。");
+
+		const data = await response.json();
+		const place = data.results?.[0];
+		if (!place) throw new Error(`找不到「${name}」，换个写法试试。`);
+		return place;
+	}
+
+	async function fetchWeather(place: Place): Promise<Weather> {
+		const url = new URL("https://api.open-meteo.com/v1/forecast");
+		url.searchParams.set("latitude", String(place.latitude));
+		url.searchParams.set("longitude", String(place.longitude));
+		url.searchParams.set(
+			"current",
+			"temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
+		);
+		url.searchParams.set(
+			"daily",
+			"weather_code,temperature_2m_max,temperature_2m_min",
+		);
+		// 不传 timezone 的话接口按 UTC 返回，页面上显示的时间会差 8 小时
+		url.searchParams.set("timezone", "auto");
+		url.searchParams.set("forecast_days", "5");
+
+		const response = await fetch(url);
+		if (!response.ok) throw new Error("天气服务暂时不可用，请稍后再试。");
+		return response.json();
+	}
+
+	function setStatus(message: string, isError = false) {
+		statusEl.textContent = message;
+		statusEl.className = isError
+			? "mt-4 text-sm text-error"
+			: "mt-4 text-sm text-base-content/70";
+	}
+
+	function render(place: Place, weather: Weather) {
+		const { current, daily } = weather;
+
+		const placeName = [place.name, place.admin1, place.country]
+			.filter(Boolean)
+			.join(" · ");
+		(document.getElementById("place") as HTMLElement).textContent = placeName;
+		(document.getElementById("observed-at") as HTMLElement).textContent =
+			`观测时间 ${current.time.replace("T", " ")}（${weather.timezone}）`;
+		(document.getElementById("temperature") as HTMLElement).textContent =
+			`${current.temperature_2m}°C`;
+		(document.getElementById("condition") as HTMLElement).textContent =
+			describeCode(current.weather_code);
+		(document.getElementById("apparent") as HTMLElement).textContent =
+			`${current.apparent_temperature}°C`;
+		(document.getElementById("humidity") as HTMLElement).textContent =
+			`${current.relative_humidity_2m}%`;
+		(document.getElementById("wind") as HTMLElement).textContent =
+			`${current.wind_speed_10m} km/h`;
+
+		const forecast = document.getElementById("forecast") as HTMLElement;
+		forecast.replaceChildren(
+			...daily.time.map((date, index) => {
+				const item = document.createElement("li");
+				item.className = "card bg-base-200";
+
+				const body = document.createElement("div");
+				body.className = "card-body gap-1 p-4";
+
+				// 用 T00:00:00 显式指定本地零点，否则按 UTC 解析，日期会差一天
+				const weekday = new Date(`${date}T00:00:00`).toLocaleDateString(
+					"zh-CN",
+					{ weekday: "short", month: "numeric", day: "numeric" },
+				);
+				const day = document.createElement("p");
+				day.className = "text-sm text-base-content/60";
+				day.textContent = weekday;
+
+				const condition = document.createElement("p");
+				condition.className = "font-medium";
+				condition.textContent = describeCode(daily.weather_code[index]);
+
+				const range = document.createElement("p");
+				range.className = "text-sm";
+				range.textContent = `${daily.temperature_2m_min[index]}°C ~ ${daily.temperature_2m_max[index]}°C`;
+
+				body.append(day, condition, range);
+				item.append(body);
+				return item;
+			}),
+		);
+
+		resultEl.classList.remove("hidden");
+	}
+
+	form.addEventListener("submit", async (event) => {
+		event.preventDefault();
+
+		const city = cityInput.value.trim();
+		if (!city) {
+			setStatus("请输入城市名。", true);
+			return;
+		}
+
+		submitButton.disabled = true;
+		resultEl.classList.add("hidden");
+		setStatus("查询中…");
+
+		try {
+			const place = await geocode(city);
+			render(place, await fetchWeather(place));
+			setStatus("");
+		} catch (error) {
+			setStatus(
+				error instanceof Error ? error.message : "查询失败，请稍后再试。",
+				true,
+			);
+		} finally {
+			submitButton.disabled = false;
+		}
+	});
+</script>
